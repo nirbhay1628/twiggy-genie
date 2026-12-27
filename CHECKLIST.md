@@ -11,6 +11,7 @@ Only check items supported by implementation and recorded verification.
 - [x] Actual MCP SDK client and Inspector CLI integration; adversarial domain tests.
 - [x] Offline agent clarification, quantity edits, atomic replacements and consent gating implemented.
 - [ ] Live-model orchestration, semantic quality and adversarial injection evaluation verified with actual provider credentials.
+- [x] Two deployed Gemini discovery turns verified through real MCP tools; evidence saved separately from offline evaluation.
 - [x] Responsive interface, SSE streaming, tool trace, cart and tracking; desktop/mobile browser tests.
 - [x] Persisted lifecycle simulator with deterministic tests.
 - [x] All 40 supplied intents run through offline agent and real MCP; failures reported honestly.

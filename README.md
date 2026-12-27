@@ -2,7 +2,7 @@
 
 **Good food. Your rules.** A food-commerce API, authenticated remote MCP server, and responsive conversational storefront sharing one deterministic commerce core.
 
-**Status:** Local commerce/MCP/browser paths have been exercised. A real model API key and a deployment host have not been provided. The current 40-intent report is explicitly an **offline discovery baseline**, not an LLM benchmark. See [CHECKLIST.md](CHECKLIST.md) for outstanding acceptance gates.
+**Status:** Local commerce/MCP/browser paths have been exercised, and two live Gemini discovery turns completed on the Vercel deployment through real MCP tools. See [live smoke evidence](reports/gemini-smoke.json). Persistent production database hosting, live checkout and the full model-backed evaluation remain outstanding. The 40-intent report is explicitly an **offline discovery baseline**, not an LLM benchmark. See [CHECKLIST.md](CHECKLIST.md) for acceptance gates.
 
 ![Desktop interface](reports/desktop.png)
 
@@ -53,7 +53,7 @@ MODEL_NAME=gpt-4.1-mini
 MODEL_API_KEY=YOUR_LOCAL_SECRET
 ```
 
-Restart the service. **Never commit `.env` or paste credentials into chat.** The implementation uses the OpenAI-compatible streaming chat-completions/tool-calling protocol. Live provider compatibility and model quality are not yet verified. Provider failures are visible; they do not become fabricated successes.
+Restart the service. **Never commit `.env` or paste credentials into chat.** The implementation uses the OpenAI-compatible streaming chat-completions/tool-calling protocol. Gemini streaming and discovery tool calls have been verified on the deployment; full model quality, checkout and adversarial evaluation remain outstanding. Provider failures are visible; they do not become fabricated successes.
 
 For Gemini, set `MODEL_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `MODEL_NAME=gemini-3.5-flash-lite`, and put the Gemini key in `MODEL_API_KEY`. Google documents this [compatibility endpoint](https://aistudio.google.com/docs/openai). Redeploy after changing production variables. The stream adapter accepts Gemini's index-free tool-call chunks when they have unambiguous identifiers and preserves opaque provider state for subsequent function-result rounds without displaying it. Ambiguous unidentified parallel calls fail closed. Actual account/model quotas still apply.
 
@@ -180,7 +180,7 @@ npm audit
 
 Local browser tests use installed Microsoft Edge. CI installs Playwright Chromium. If Edge is unavailable locally, install Chromium (`npx playwright install chromium`) and use `CI=1` in your shell before running browser tests.
 
-**Recorded verification:** 25 Node tests and three Edge browser tests passed. The tests cover seed validation/idempotency, safety mappings, aliases/unknown metadata, opening hours/overnight boundaries, auth freshness/expiry, isolation, stale/expired/replayed previews, high-value approval and recovery, concurrency, lifecycle, request constraints, atomic replacement, actual MCP HTTP, paired serverless MCP, browser checkout/mobile layout, and Gemini/OpenAI streaming/timeout/quota fixtures. Provider/MCP fixtures are isolated tests; they are not live model tests.
+**Recorded verification:** 26 Node tests and three Edge browser tests passed. The tests cover seed validation/idempotency, safety mappings, aliases/unknown metadata, opening hours/overnight boundaries, auth freshness/expiry, isolation, stale/expired/replayed previews, high-value approval and recovery, concurrency, lifecycle, request constraints, atomic replacement, actual MCP HTTP, paired serverless MCP, browser checkout/mobile layout, and Gemini/OpenAI streaming/timeout/quota fixtures. Provider/MCP fixtures are isolated tests; they are not live model tests. Separate deployed Gemini evidence is recorded in `reports/gemini-smoke.json`.
 
 The machine-readable [evaluation report](reports/evaluation.json) attempts **all 40 supplied intents** with fresh users through the real agent and actual MCP transport. The harness simulates a user selecting a displayed dish and replying `confirm` in a later turn. It checks database/cart/order state, not assistant claims. Fixed evaluation time is 12:30 Asia/Kolkata. It does not hardcode intent answers or recommendations.
 
@@ -218,4 +218,4 @@ Chat has a 90-second total deadline, 10-second MCP connection/tool deadlines and
 
 The submitted Vercel URL is https://twiggy-genie-iota-sable.vercel.app. Remote verification observed working health, browser Origin checks, fresh evaluation tokens, all eight MCP tools and the 25-dish R001 menu. The live chat returned an internal error, and a subsequent reported Vercel timeout prompted the deadline/stream fixes above. These fixes require deployment and another remote test; a successful model conversation is not yet claimed. Persistent production database hosting remains required.
 
-Follow-up: the timeout and paired-transport changes were deployed and verified against the live revision. Chat reached the model provider and returned HTTP 429 in about 1.4 seconds. Quota/rate-limit messages now distinguish exhausted API credits from an unclassified 429 without exposing raw provider error details. A successful model conversation remains blocked until the configured provider accepts requests.
+Follow-up: the timeout and paired-transport changes were deployed and verified against the live revision. OpenAI returned HTTP 429; the user subsequently switched the deployment to Gemini. After the stream compatibility adjustment, two live Gemini chat turns completed with successful MCP search/cart calls, no stream errors and no fabricated orders. Both returned no currently orderable matches, so live checkout is still unverified. These two smoke requests are separate from the 40-intent offline benchmark.

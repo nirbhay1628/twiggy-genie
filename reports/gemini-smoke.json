@@ -1,0 +1,16 @@
+{
+  "date_local": "2026-12-28",
+  "timezone": "Asia/Calcutta",
+  "deployment": "https://twiggy-genie-iota-sable.vercel.app",
+  "verified_revision": "bc451cc64c93f9eff01d8ce3ebe5f290641d549d",
+  "provider_configuration": "Gemini, configured by the user in Vercel",
+  "method": "Fresh vegetarian evaluation user with peanut exclusion and INR 500 budget. Two actual HTTP chat requests in the same conversation; real model responses and official MCP tools. No order placement requested.",
+  "requests": [
+    {"text":"something nice","http_status":200,"elapsed_seconds":17.5,"tool_calls":6,"stream_errors":0,"completed":true,"outcome":"No currently orderable matching restaurants; assistant asked a follow-up question."},
+    {"text":"Show me vegetarian North Indian options under 400. Only show open restaurants.","http_status":200,"elapsed_seconds":10.3,"tool_calls":3,"stream_errors":0,"completed":true,"outcome":"No currently orderable matching restaurants; no cart/order was fabricated."}
+  ],
+  "live_checkout_verified":false,
+  "full_live_intent_evaluation_complete":false,
+  "cost":"unavailable; no provider price calculation performed for these two smoke requests",
+  "remaining":"Persistent production database and full live-model evaluation, including checkout and adversarial cases."
+}

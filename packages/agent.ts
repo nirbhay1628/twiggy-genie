@@ -162,6 +162,8 @@ export class Agent {
         }
       }
       if (payload.ok) {
+        if (name === "search_restaurants")
+          emit({ type: "options", data: payload.data });
         if (name === "add_to_cart") {
           state.preview = undefined;
           state.selected = args.dish_id;
