@@ -40,11 +40,9 @@ export function createApp(domain: Commerce, origin: string) {
       ),
     );
     if (req.headers.origin && req.headers.origin !== origin)
-      return res
-        .status(403)
-        .json({
-          error: { code: "ORIGIN_DENIED", message: "Origin is not allowed." },
-        });
+      return res.status(403).json({
+        error: { code: "ORIGIN_DENIED", message: "Origin is not allowed." },
+      });
     next();
   });
   app.use(express.json({ limit: "64kb" }));
@@ -106,9 +104,42 @@ export function createApp(domain: Commerce, origin: string) {
   app.patch("/api/profile", (req, res) =>
     res.json(domain.updateProfile(res.locals.uid, req.body)),
   );
-  app.get("/api/restaurants", (req, res) =>
-    res.json(domain.search(res.locals.uid, req.query)),
-  );
+  app.get("/api/restaurants", (req, res) => {
+    const query: Record<string, unknown> = { ...req.query };
+    for (const key of [
+      "budget",
+      "min_rating",
+      "max_eta",
+      "max_spice",
+      "min_spice",
+      "limit",
+    ]) {
+      if (query[key] !== undefined) {
+        requireThat(
+          typeof query[key] === "string",
+          "INVALID_INPUT",
+          `Query ${key} must be a single number.`,
+          400,
+        );
+        query[key] = Number(query[key]);
+      }
+    }
+    if (query.open_now !== undefined) {
+      requireThat(
+        query.open_now === "true" || query.open_now === "false",
+        "INVALID_INPUT",
+        "open_now must be true or false.",
+        400,
+      );
+      query.open_now = query.open_now === "true";
+    }
+    if (typeof query.allergens === "string")
+      query.allergens = query.allergens
+        .split(",")
+        .map((v) => v.trim())
+        .filter(Boolean);
+    res.json(domain.search(res.locals.uid, query));
+  });
   app.get("/api/restaurants/:restaurantId/menu", (req, res) =>
     res.json(domain.menu(res.locals.uid, String(req.params.restaurantId))),
   );

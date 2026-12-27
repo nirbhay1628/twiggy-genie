@@ -17,5 +17,5 @@ Only check items supported by implementation and recorded verification.
 - [ ] At least 25 intents successfully assessed through the live model provider.
 - [x] Setup, architecture, security, deployment configuration and demo documentation.
 - [ ] Docker build verified (local engine unavailable).
-- [ ] Public repository push verified.
+- [x] Public repository push verified against the remote main branch.
 - [ ] Public deployment and external remote MCP verification.

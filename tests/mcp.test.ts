@@ -32,6 +32,12 @@ test("real HTTP token endpoint, official MCP client, eight tools and concurrent 
     const a = await issue(),
       b = await issue();
     assert.notEqual(c.authenticate(a.token), c.authenticate(b.token));
+    const restSearch = await fetch(
+      "http://localhost:3199/api/restaurants?budget=1000&min_rating=3&limit=1&open_now=true",
+      { headers: { Authorization: `Bearer ${a.token}` } },
+    );
+    assert.equal(restSearch.status, 200);
+    assert.equal(((await restSearch.json()) as any).restaurants.length, 1);
     assert.equal((await fetch("http://localhost:3199/mcp")).status, 401);
     const bad = await fetch("http://localhost:3199/api/eval/token", {
       method: "POST",
