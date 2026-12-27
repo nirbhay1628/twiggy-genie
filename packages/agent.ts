@@ -95,9 +95,18 @@ export class Agent {
       client = await connectMcp(this.url, token, signal);
     } catch (e) {
       if (signal.aborted) throw e;
+      const upstreamCode = (e as { code?: unknown })?.code;
+      const upstreamStatus =
+        typeof upstreamCode === "number" &&
+        upstreamCode >= 400 &&
+        upstreamCode <= 599
+          ? upstreamCode
+          : undefined;
       throw new DomainError(
         "MCP_CONNECTION_FAILED",
-        "Genie could not connect to its authenticated MCP endpoint within 10 seconds. Check PUBLIC_ORIGIN and MCP_INTERNAL_URL.",
+        upstreamStatus
+          ? `MCP initialization returned HTTP ${upstreamStatus}. Check the endpoint configuration and shared authentication storage.`
+          : "Genie could not establish its authenticated MCP connection. Check PUBLIC_ORIGIN and MCP_INTERNAL_URL; connection attempts are limited to 10 seconds.",
         502,
       );
     }
