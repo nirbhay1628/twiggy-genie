@@ -52,6 +52,7 @@ export function createApp(domain: Commerce, origin: string) {
       status: "ok",
       dataset: domain.one("SELECT count(*) AS restaurants FROM restaurants"),
       model_configured: !!process.env.MODEL_API_KEY,
+      revision: process.env.VERCEL_GIT_COMMIT_SHA ?? "local",
     });
   });
   const limiter = rateLimit({
@@ -200,7 +201,7 @@ export function createApp(domain: Commerce, origin: string) {
   app.post(
     "/api/chat",
     rateLimit({ windowMs: 60000, limit: 30 }),
-    (req, res, next) => {
+    async (req, res, next) => {
       const parsed = z
         .object({
           session_id: z.uuid(),
@@ -214,18 +215,41 @@ export function createApp(domain: Commerce, origin: string) {
       res.setHeader("X-Accel-Buffering", "no");
       res.flushHeaders();
       const emit = (v: unknown) => {
-        if (!res.writableEnded) res.write(`data: ${JSON.stringify(v)}\n\n`);
+        if (!res.writableEnded && !res.destroyed)
+          res.write(`data: ${JSON.stringify(v)}\n\n`);
       };
-      void agent
-        .turn(
+      const disconnected = new AbortController();
+      res.on("close", () => {
+        if (!res.writableEnded) disconnected.abort();
+      });
+      const heartbeat = setInterval(() => {
+        if (!res.writableEnded && !res.destroyed) res.write(": keep-alive\n\n");
+      }, 15000);
+      heartbeat.unref();
+      try {
+        await agent.turn(
           res.locals.uid,
           res.locals.token,
           parsed.data.session_id,
           parsed.data.text,
           emit,
-        )
-        .catch((e) => emit({ type: "error", error: publicError(e) }))
-        .finally(() => res.end());
+          disconnected.signal,
+        );
+      } catch (e) {
+        const error = publicError(e);
+        console.error(
+          JSON.stringify({
+            event: "agent_error",
+            request_id: res.getHeader("X-Request-ID"),
+            code: error.code,
+            error_type: e instanceof Error ? e.name : "unknown",
+          }),
+        );
+        emit({ type: "error", error });
+      } finally {
+        clearInterval(heartbeat);
+        if (!res.writableEnded && !res.destroyed) res.end();
+      }
     },
   );
   app.get("/api/orders/:orderId/events", (req, res) => {
@@ -238,7 +262,12 @@ export function createApp(domain: Commerce, origin: string) {
       res.write(`data: ${JSON.stringify(domain.track(uid, order))}\n\n`);
     send();
     const timer = setInterval(send, 2000);
-    req.on("close", () => clearInterval(timer));
+    // End before serverless request limits; SSE clients can reconnect for a fresh snapshot.
+    const deadline = setTimeout(() => res.end(), 55000);
+    res.on("close", () => {
+      clearInterval(timer);
+      clearTimeout(deadline);
+    });
   });
   app.use(
     express.static(fileURLToPath(new URL("../apps/web/", import.meta.url))),

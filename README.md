@@ -176,7 +176,7 @@ npm audit
 
 Local browser tests use installed Microsoft Edge. CI installs Playwright Chromium. If Edge is unavailable locally, install Chromium (`npx playwright install chromium`) and use `CI=1` in your shell before running browser tests.
 
-**Recorded verification:** 17 Node tests and three Edge browser tests passed. The tests cover seed validation/idempotency, safety mappings, aliases/unknown metadata, opening hours/overnight boundaries, auth freshness/expiry, isolation, stale/expired/replayed previews, high-value approval and recovery, concurrency, lifecycle, request constraints, atomic replacement, actual MCP HTTP, browser checkout/mobile layout, and a streaming adapter fixture. The streaming adapter fixture is an isolated mock; it is not a live model test.
+**Recorded verification:** 21 Node tests and three Edge browser tests passed. The tests cover seed validation/idempotency, safety mappings, aliases/unknown metadata, opening hours/overnight boundaries, auth freshness/expiry, isolation, stale/expired/replayed previews, high-value approval and recovery, concurrency, lifecycle, request constraints, atomic replacement, actual MCP HTTP, browser checkout/mobile layout, and streaming/timeout fixtures. Provider/MCP fixtures are isolated tests; they are not live model tests.
 
 The machine-readable [evaluation report](reports/evaluation.json) attempts **all 40 supplied intents** with fresh users through the real agent and actual MCP transport. The harness simulates a user selecting a displayed dish and replying `confirm` in a later turn. It checks database/cart/order state, not assistant claims. Fixed evaluation time is 12:30 Asia/Kolkata. It does not hardcode intent answers or recommendations.
 
@@ -207,3 +207,9 @@ For managed multi-instance production use, port persistence to PostgreSQL, move 
 7. Use the MCP SDK integration test or Inspector to demonstrate stale/replay/ownership failures.
 
 Security details: [SECURITY.md](SECURITY.md). Outstanding acceptance work: live-model evaluation, fully assessed multi-turn replacements, external GUI client verification, production database/operations hardening and actual deployment.
+
+### Request deadlines and deployment diagnostics
+
+Chat has a 90-second total deadline, 10-second MCP connection/tool deadlines and a 25-second deadline per model response. The provider stream stops immediately at `[DONE]` and closes the reader. Browser disconnects cancel outstanding calls. Chat handlers await their asynchronous work and send a heartbeat every 15 seconds. Order-event streams close after 55 seconds; SSE clients should reconnect. Typed errors distinguish `MCP_CONNECTION_FAILED`, `MODEL_TIMEOUT`, `MODEL_PROTOCOL_ERROR`, `MODEL_UNAVAILABLE` and `TURN_TIMEOUT`. Server logs include a request ID and error code, without provider keys or raw prompts.
+
+The submitted Vercel URL is https://twiggy-genie-iota-sable.vercel.app. Remote verification observed working health, browser Origin checks, fresh evaluation tokens, all eight MCP tools and the 25-dish R001 menu. The live chat returned an internal error, and a subsequent reported Vercel timeout prompted the deadline/stream fixes above. These fixes require deployment and another remote test; a successful model conversation is not yet claimed. Persistent production database hosting remains required.

@@ -69,16 +69,34 @@ export async function handleMcp(
   await server.connect(transport);
   await transport.handleRequest(req, res, req.body);
 }
-export async function connectMcp(url: string, token: string) {
+export async function connectMcp(
+  url: string,
+  token: string,
+  signal?: AbortSignal,
+  timeoutMs = 10000,
+) {
   const client = new Client({
     name: "twiggy-genie-web-agent",
     version: "1.0.0",
   });
-  await client.connect(
-    new StreamableHTTPClientTransport(new URL(url), {
-      requestInit: { headers: { Authorization: `Bearer ${token}` } },
-    }),
-  );
+  const transport = new StreamableHTTPClientTransport(new URL(url), {
+    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    fetch: (input, init) =>
+      fetch(input, {
+        ...init,
+        signal: AbortSignal.any([
+          AbortSignal.timeout(timeoutMs),
+          ...(signal ? [signal] : []),
+          ...(init?.signal ? [init.signal] : []),
+        ]),
+      }),
+  });
+  try {
+    await client.connect(transport, { timeout: timeoutMs, signal });
+  } catch (e) {
+    await transport.close();
+    throw e;
+  }
   return client;
 }
 export { purposes };

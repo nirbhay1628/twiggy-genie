@@ -7,6 +7,7 @@ import {
   requireThat,
   type ToolName,
   publicError,
+  DomainError,
 } from "./contracts.ts";
 import type { Commerce } from "../services/commerce.ts";
 type State = {
@@ -35,6 +36,7 @@ export class Agent {
     sid: string,
     text: string,
     emit: (v: Activity) => void,
+    requestSignal?: AbortSignal,
   ) {
     const key = `${uid}:${sid}`;
     requireThat(
@@ -43,6 +45,32 @@ export class Agent {
       "Wait for the current response.",
     );
     this.busy.add(key);
+    const signal = AbortSignal.any([
+      AbortSignal.timeout(90000),
+      ...(requestSignal ? [requestSignal] : []),
+    ]);
+    try {
+      return await this.runTurn(uid, token, sid, text, emit, signal);
+    } catch (e) {
+      if (signal.aborted)
+        throw new DomainError(
+          "TURN_TIMEOUT",
+          "This request exceeded its time limit. Check the model provider and MCP connection, then retry.",
+          504,
+        );
+      throw e;
+    } finally {
+      this.busy.delete(key);
+    }
+  }
+  private async runTurn(
+    uid: string,
+    token: string,
+    sid: string,
+    text: string,
+    emit: (v: Activity) => void,
+    signal: AbortSignal,
+  ) {
     const row = this.domain.one(
       "SELECT data FROM agent_sessions WHERE id=? AND user_id=?",
       sid,
@@ -62,10 +90,17 @@ export class Agent {
       state.preview = undefined;
       emit({ type: "preview_invalidated" });
     }
-    const client = await connectMcp(this.url, token).catch((e) => {
-      this.busy.delete(key);
-      throw e;
-    });
+    let client;
+    try {
+      client = await connectMcp(this.url, token, signal);
+    } catch (e) {
+      if (signal.aborted) throw e;
+      throw new DomainError(
+        "MCP_CONNECTION_FAILED",
+        "Genie could not connect to its authenticated MCP endpoint within 10 seconds. Check PUBLIC_ORIGIN and MCP_INTERNAL_URL.",
+        502,
+      );
+    }
     let calls = 0;
     const call = async (name: ToolName, args: any) => {
       if (name === "search_restaurants") {
@@ -84,7 +119,12 @@ export class Agent {
         );
       emit({ type: "tool", name, purpose: purposes[name], status: "running" });
       calls++;
-      const result = await client.callTool({ name, arguments: args });
+      signal.throwIfAborted();
+      const result = await client.callTool(
+        { name, arguments: args },
+        undefined,
+        { signal, timeout: 10000 },
+      );
       const payload: any =
         result.structuredContent ??
         JSON.parse((result.content as any[])[0].text);
@@ -157,6 +197,7 @@ export class Agent {
         }));
         let finished = false;
         for (let step = 0; step < 10; step++) {
+          signal.throwIfAborted();
           const msg = await modelTurn(
             [
               { role: "system", content: SYSTEM },
@@ -168,6 +209,7 @@ export class Agent {
             ],
             tools,
             emit,
+            { signal },
           );
           state.messages.push(msg);
           if (!msg.tool_calls?.length) {
@@ -374,7 +416,6 @@ export class Agent {
         JSON.stringify(state),
         this.domain.now(),
       );
-      this.busy.delete(key);
     }
   }
 }

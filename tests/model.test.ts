@@ -2,6 +2,82 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { modelTurn } from "../packages/model.ts";
+async function fixtureServer(handler: Parameters<typeof createServer>[1]) {
+  const server = createServer(handler);
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const address = server.address() as { port: number };
+  return {
+    server,
+    url: `http://127.0.0.1:${address.port}`,
+    close: async () => {
+      server.closeAllConnections();
+      await new Promise<void>((r) => server.close(() => r()));
+    },
+  };
+}
+test(
+  "DONE marker completes a response even when provider does not close the stream",
+  { timeout: 5000 },
+  async () => {
+    const previous = process.env.MODEL_BASE_URL;
+    const fixture = await fixtureServer((_req, res) => {
+      res.setHeader("Content-Type", "text/event-stream");
+      res.write(
+        'data: {"choices":[{"delta":{"content":"Ready."}}]}\n\ndata: [DONE]\n\n',
+      );
+    });
+    process.env.MODEL_BASE_URL = fixture.url;
+    try {
+      const result = await modelTurn([], [], () => {}, { timeoutMs: 500 });
+      assert.equal(result.content, "Ready.");
+    } finally {
+      if (previous === undefined) delete process.env.MODEL_BASE_URL;
+      else process.env.MODEL_BASE_URL = previous;
+      await fixture.close();
+    }
+  },
+);
+test(
+  "unresponsive provider produces a bounded typed timeout",
+  { timeout: 5000 },
+  async () => {
+    const previous = process.env.MODEL_BASE_URL;
+    const fixture = await fixtureServer(() => {});
+    process.env.MODEL_BASE_URL = fixture.url;
+    try {
+      await assert.rejects(
+        modelTurn([], [], () => {}, { timeoutMs: 50 }),
+        (e: any) => e.code === "MODEL_TIMEOUT",
+      );
+    } finally {
+      if (previous === undefined) delete process.env.MODEL_BASE_URL;
+      else process.env.MODEL_BASE_URL = previous;
+      await fixture.close();
+    }
+  },
+);
+test(
+  "wrong provider protocol gives an actionable error",
+  { timeout: 5000 },
+  async () => {
+    const previous = process.env.MODEL_BASE_URL;
+    const fixture = await fixtureServer((_req, res) => {
+      res.setHeader("Content-Type", "application/json");
+      res.end('{"ok":true}');
+    });
+    process.env.MODEL_BASE_URL = fixture.url;
+    try {
+      await assert.rejects(
+        modelTurn([], [], () => {}),
+        (e: any) => e.code === "MODEL_PROTOCOL_ERROR",
+      );
+    } finally {
+      if (previous === undefined) delete process.env.MODEL_BASE_URL;
+      else process.env.MODEL_BASE_URL = previous;
+      await fixture.close();
+    }
+  },
+);
 test("model SSE adapter assembles fragmented tool arguments and streams public text", async () => {
   const old = process.env.MODEL_BASE_URL;
   const server = createServer((_req, res) => {
