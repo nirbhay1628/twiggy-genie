@@ -15,6 +15,37 @@ async function fixtureServer(handler: Parameters<typeof createServer>[1]) {
     },
   };
 }
+test("provider quota and rate-limit errors are actionable without exposing provider messages", async () => {
+  const previous = process.env.MODEL_BASE_URL;
+  let category = "insufficient_quota";
+  const fixture = await fixtureServer((_req, res) => {
+    res.statusCode = 429;
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify({
+        error: { code: category, message: "PRIVATE PROVIDER DETAILS" },
+      }),
+    );
+  });
+  process.env.MODEL_BASE_URL = fixture.url;
+  try {
+    await assert.rejects(
+      modelTurn([], [], () => {}),
+      (e: any) =>
+        e.code === "MODEL_QUOTA_EXCEEDED" && !e.message.includes("PRIVATE"),
+    );
+    category = "rate_limit_exceeded";
+    await assert.rejects(
+      modelTurn([], [], () => {}),
+      (e: any) =>
+        e.code === "MODEL_RATE_LIMITED" && !e.message.includes("PRIVATE"),
+    );
+  } finally {
+    if (previous === undefined) delete process.env.MODEL_BASE_URL;
+    else process.env.MODEL_BASE_URL = previous;
+    await fixture.close();
+  }
+});
 test(
   "DONE marker completes a response even when provider does not close the stream",
   { timeout: 5000 },

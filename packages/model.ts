@@ -32,6 +32,26 @@ export async function modelTurn(
         signal,
       },
     );
+    if (response.status === 429) {
+      const details = (await response.json().catch(() => null)) as {
+        error?: { code?: string; type?: string };
+      } | null;
+      const category = details?.error?.code ?? details?.error?.type;
+      if (
+        category === "insufficient_quota" ||
+        category === "billing_hard_limit_reached"
+      )
+        throw new DomainError(
+          "MODEL_QUOTA_EXCEEDED",
+          "The model provider reports exhausted API credits or a billing limit. Check billing for the API key's project.",
+          502,
+        );
+      throw new DomainError(
+        "MODEL_RATE_LIMITED",
+        "The model provider returned HTTP 429. Wait before retrying and check the API project's rate limits and available credits.",
+        502,
+      );
+    }
     requireThat(
       response.ok && response.body,
       "MODEL_UNAVAILABLE",
