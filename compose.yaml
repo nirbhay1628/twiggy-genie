@@ -1,0 +1,14 @@
+services:
+  genie:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file: .env
+    environment:
+      DATABASE_PATH: /var/lib/twiggy/commerce.db
+      MCP_INTERNAL_URL: http://127.0.0.1:3000/mcp
+    volumes:
+      - commerce-data:/var/lib/twiggy
+    restart: unless-stopped
+volumes:
+  commerce-data:

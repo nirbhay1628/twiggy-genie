@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#173b30" />
+    <title>Twiggy Genie — Good food, thoughtfully found.</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="/"
+        ><span class="brand-icon">✳</span> twiggy <b>genie</b></a
+      ><span class="tagline">GOOD FOOD. YOUR RULES.</span
+      ><button id="profile-toggle" class="location">
+        ⌖ <span id="city-label">Your table</span>
+        <span class="online-dot"></span>
+      </button>
+    </header>
+    <main>
+      <section class="main-column">
+        <div class="eyebrow"><span></span> YOUR PERSONAL FOOD CONCIERGE</div>
+        <h1>A little hungry?<br /><em>Leave it to Genie.</em></h1>
+        <p class="intro">
+          Find your next favourite. Made for your taste,<br class="desktop" />
+          mindful of your needs, always your call.
+        </p>
+        <div class="trust-row">
+          <span>✧ Your diet comes first</span
+          ><span>◷ Real delivery estimates</span
+          ><span>✓ You confirm every order</span>
+        </div>
+        <section id="setup" class="setup">
+          <div>
+            <span class="eyebrow">LET’S SET YOUR TABLE</span>
+            <h2>Good recommendations start with you.</h2>
+            <p>
+              Create a demo profile using a clearly labelled city-centre test
+              address.
+            </p>
+          </div>
+          <form id="profile-form">
+            <label
+              >Delivery city<select name="city">
+                <option>Bengaluru</option>
+                <option>Mumbai</option>
+                <option>Delhi</option>
+                <option>Hyderabad</option>
+                <option>Chennai</option>
+                <option>Pune</option>
+              </select></label
+            ><label
+              >Your diet<select name="diet">
+                <option value="veg">Vegetarian</option>
+                <option value="jain">Jain</option>
+                <option value="eggetarian">Eggetarian</option>
+                <option value="nonveg">All dish types</option>
+              </select></label
+            ><label
+              >Allergens <small>comma separated</small
+              ><input
+                name="allergens"
+                placeholder="e.g. peanut, dairy" /></label
+            ><label
+              >Total budget (₹)<input
+                name="budget"
+                type="number"
+                min="1"
+                value="500"
+                required /></label
+            ><button class="primary" type="submit">
+              Meet your Genie <span>↗</span>
+            </button>
+          </form>
+          <p id="setup-error" role="alert"></p>
+          <details>
+            <summary>Already have a bearer token?</summary>
+            <form id="token-form">
+              <input
+                name="token"
+                type="password"
+                placeholder="Paste your token"
+                autocomplete="off"
+                required
+              /><button class="secondary">Connect</button>
+            </form>
+          </details>
+        </section>
+        <section id="conversation" aria-label="Conversation">
+          <div class="genie-message">
+            <span class="avatar">✳</span>
+            <div>
+              <b>Genie <small>YOUR FOOD SIDEKICK</small></b>
+              <p>
+                Tell me what sounds good. I’ll find options that fit your
+                profile, and you’ll always review the exact order before it’s
+                placed.
+              </p>
+            </div>
+          </div>
+        </section>
+        <div id="suggestions" class="suggestions">
+          <button data-prompt="A vegetarian dinner under 350">
+            Something under ₹350 ↗</button
+          ><button data-prompt="Something spicy that arrives in 30 minutes">
+            Spicy & speedy ↗</button
+          ><button data-prompt="A dessert under 150">
+            A little sweet treat ↗
+          </button>
+        </div>
+        <div id="options" class="dish-grid"></div>
+        <div id="preview" hidden></div>
+        <div id="tracking" hidden></div>
+        <form id="chat-form" class="composer">
+          <label class="sr-only" for="chat-input">Message Genie</label
+          ><textarea
+            id="chat-input"
+            rows="1"
+            placeholder="What are you craving today?"
+            maxlength="4000"
+            required
+          ></textarea
+          ><button id="send" aria-label="Send message">↑</button>
+          <div class="composer-note">
+            <span>✧ Powered by the same MCP tools as your assistant</span
+            ><span id="mode">Connecting</span>
+          </div>
+        </form>
+        <p class="footnote">
+          Catalogue-based recommendations. Allergens reflect listed ingredients;
+          cross-contamination is not covered.
+        </p>
+      </section>
+      <aside class="cart-column">
+        <div class="cart-heading">
+          <span class="eyebrow">A GOOD MEAL IN THE MAKING</span>
+          <h2>Your little feast <span id="item-count">0</span></h2>
+        </div>
+        <div id="cart">
+          <div class="empty-cart">
+            <div class="bowl">◡</div>
+            <h3>Something delicious<br />belongs here.</h3>
+            <p>
+              Your chosen dishes will appear here.<br />Let’s find your kind of
+              good food.
+            </p>
+          </div>
+        </div>
+        <div class="safety-card">
+          <span>✧</span>
+          <div>
+            <b>Thoughtfully checked. Always.</b>
+            <p>
+              Diet, listed allergens and availability are checked by the server
+              at checkout.
+            </p>
+          </div>
+        </div>
+        <div id="activity-panel">
+          <h3>Behind the bites <span>LIVE ACTIVITY</span></h3>
+          <ol id="activity">
+            <li>Ready when you are.</li>
+          </ol>
+        </div>
+      </aside>
+    </main>
+    <footer>
+      <span>✳ twiggy genie</span><span>A little magic. A lot of care.</span>
+    </footer>
+  </body>
+</html>

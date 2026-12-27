@@ -1,0 +1,2 @@
+CREATE TABLE IF NOT EXISTS cart_policies(cart_id TEXT PRIMARY KEY REFERENCES carts(id),data TEXT NOT NULL DEFAULT '{}');
+INSERT OR IGNORE INTO schema_migrations VALUES(2);
