@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Request, Response } from "express";
 import { toolOutputs } from "../packages/outputs.ts";
@@ -25,12 +26,7 @@ const purposes: Record<ToolName, string> = {
   track_order: "Read your order status and persisted event history.",
   cancel_order: "Cancel your order only while PLACED or ACCEPTED.",
 };
-export async function handleMcp(
-  domain: Commerce,
-  uid: string,
-  req: Request,
-  res: Response,
-) {
+export function createMcpServer(domain: Commerce, uid: string) {
   const server = new McpServer({ name: "twiggy-genie", version: "1.0.0" });
 
   for (const name of Object.keys(toolInputs) as ToolName[])
@@ -58,6 +54,15 @@ export async function handleMcp(
         }
       },
     );
+  return server;
+}
+export async function handleMcp(
+  domain: Commerce,
+  uid: string,
+  req: Request,
+  res: Response,
+) {
+  const server = createMcpServer(domain, uid);
   const transport = new StreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     enableJsonResponse: true,
@@ -68,6 +73,31 @@ export async function handleMcp(
   });
   await server.connect(transport);
   await transport.handleRequest(req, res, req.body);
+}
+/** Serverless Genie uses the same authenticated tool server through the official MCP paired transport.
+ * This avoids a public HTTP request back into another serverless invocation. External clients keep /mcp.
+ */
+export async function connectInProcessMcp(
+  domain: Commerce,
+  token: string,
+  signal?: AbortSignal,
+) {
+  const uid = domain.authenticate(token);
+  const server = createMcpServer(domain, uid);
+  const client = new Client({
+    name: "twiggy-genie-web-agent",
+    version: "1.0.0",
+  });
+  const [clientTransport, serverTransport] =
+    InMemoryTransport.createLinkedPair();
+  try {
+    await server.connect(serverTransport);
+    await client.connect(clientTransport, { signal, timeout: 10000 });
+    return client;
+  } catch (e) {
+    await Promise.allSettled([server.close(), client.close()]);
+    throw e;
+  }
 }
 export async function connectMcp(
   url: string,

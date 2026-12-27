@@ -13,7 +13,7 @@
 - Diet/allergen enforcement, request exclusions, opening hours in Asia/Kolkata, distance-based ETA, single-restaurant carts, server-calculated integer-paise totals.
 - Five-minute snapshot-bound preview confirmations, transactional single-use placement, ownership isolation, separate high-value approval, lifecycle history and cancellation.
 - Eight typed MCP tools over official SDK Streamable HTTP at `/mcp`.
-- Genie uses an actual official MCP HTTP client. Streaming public text/activity, live cart, dish cards, previews and tracking UI.
+- Genie uses the official MCP client over HTTP locally and the shared server's paired transport on Vercel. Streaming public text/activity, live cart, dish cards, previews and tracking UI.
 - Configurable OpenAI-compatible streaming tool-calling integration. Without credentials, an explicitly labelled deterministic discovery mode provides a usable local commerce demonstration.
 
 ## Architecture
@@ -21,7 +21,7 @@
 ```mermaid
 flowchart LR
   Browser[Genie browser] -->|chat SSE| Agent[Agent orchestration]
-  Agent -->|official MCP HTTP client + bearer token| MCP[/mcp]
+  Agent -->|official SDK MCP client| MCP[Shared MCP tool server]
   External[External MCP clients] --> MCP
   MCP --> Domain[Commerce + deterministic safety]
   REST[Authenticated REST API] --> Domain
@@ -103,6 +103,8 @@ Response: `{"token":"<opaque-bearer-token>"}` with HTTP 201. Every request creat
 - `POST` serves JSON-RPC; a standalone `GET` notification stream is not offered by the stateless transport and returns the SDK's 405 response after authentication. Genie streams its own chat/order updates via SSE.
 - Tool success: `{ "ok": true, "data": { ... } }` in `structuredContent`; refusal: `{ "ok": false, "error": { "code": "...", "message": "..." } }`, with MCP `isError`.
 
+Genie uses HTTP MCP locally. On Vercel (`VERCEL=1`), it uses the official SDK's paired in-process MCP transport, authenticates the same bearer token, and instantiates the **same shared tool-server factory** as `/mcp`. This avoids a serverless HTTP request back into the application; tool handlers, schemas, ownership and commerce rules are identical. External MCP clients always use Streamable HTTP. This transport change does not make SQLite durable across serverless instances.
+
 **Inspector:** Run `npx @modelcontextprotocol/inspector`, open its browser UI, choose Streamable HTTP, enter the URL, add the Authorization header, and connect. List tools, search, add, view, preview, then explicitly confirm before calling place. Use an Inspector version compatible with your installed Node release. Local automated verification additionally uses the SDK client in [tests/mcp.test.ts](tests/mcp.test.ts); it connects over actual HTTP, lists the exact eight schemas and places/tracks/cancels an order. MCP Inspector CLI 2.21.0 also successfully listed tools and called get_menu for R001. Its installed package reports a newer Node engine requirement than this local Node 22.19 runtime; those two commands succeeded, but use a supported Node version for further Inspector work. GUI client and remote deployment checks remain separate acceptance gates.
 
 ### Tool reference
@@ -176,7 +178,7 @@ npm audit
 
 Local browser tests use installed Microsoft Edge. CI installs Playwright Chromium. If Edge is unavailable locally, install Chromium (`npx playwright install chromium`) and use `CI=1` in your shell before running browser tests.
 
-**Recorded verification:** 21 Node tests and three Edge browser tests passed. The tests cover seed validation/idempotency, safety mappings, aliases/unknown metadata, opening hours/overnight boundaries, auth freshness/expiry, isolation, stale/expired/replayed previews, high-value approval and recovery, concurrency, lifecycle, request constraints, atomic replacement, actual MCP HTTP, browser checkout/mobile layout, and streaming/timeout fixtures. Provider/MCP fixtures are isolated tests; they are not live model tests.
+**Recorded verification:** 22 Node tests and three Edge browser tests passed. The tests cover seed validation/idempotency, safety mappings, aliases/unknown metadata, opening hours/overnight boundaries, auth freshness/expiry, isolation, stale/expired/replayed previews, high-value approval and recovery, concurrency, lifecycle, request constraints, atomic replacement, actual MCP HTTP, paired serverless MCP, browser checkout/mobile layout, and streaming/timeout fixtures. Provider/MCP fixtures are isolated tests; they are not live model tests.
 
 The machine-readable [evaluation report](reports/evaluation.json) attempts **all 40 supplied intents** with fresh users through the real agent and actual MCP transport. The harness simulates a user selecting a displayed dish and replying `confirm` in a later turn. It checks database/cart/order state, not assistant claims. Fixed evaluation time is 12:30 Asia/Kolkata. It does not hardcode intent answers or recommendations.
 
@@ -186,7 +188,7 @@ Failed cases: intent 5 does not resolve office quantity/budget escalation in off
 
 ## Deployment
 
-No public deployment is claimed. Docker configuration is provided for a **single host with persistent SQLite storage**:
+A Vercel deployment is reachable, but durable storage and the complete production flow remain unverified. Docker configuration is provided for a **single host with persistent SQLite storage**:
 
 ```bash
 docker compose up --build -d

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { modelTurn } from "./model.ts";
 import { requestPreferences } from "./preferences.ts";
-import { connectMcp, purposes } from "../services/mcp.ts";
+import { connectMcp, connectInProcessMcp, purposes } from "../services/mcp.ts";
 import {
   toolInputs,
   requireThat,
@@ -26,9 +26,15 @@ export class Agent {
   domain: Commerce;
   url: string;
   busy = new Set<string>();
-  constructor(domain: Commerce, url: string) {
+  transport: "http" | "in-process";
+  constructor(
+    domain: Commerce,
+    url: string,
+    transport: "http" | "in-process" = "http",
+  ) {
     this.domain = domain;
     this.url = url;
+    this.transport = transport;
   }
   async turn(
     uid: string,
@@ -92,7 +98,10 @@ export class Agent {
     }
     let client;
     try {
-      client = await connectMcp(this.url, token, signal);
+      client =
+        this.transport === "in-process"
+          ? await connectInProcessMcp(this.domain, token, signal)
+          : await connectMcp(this.url, token, signal);
     } catch (e) {
       if (signal.aborted) throw e;
       const upstreamCode = (e as { code?: unknown })?.code;

@@ -19,6 +19,7 @@ export function createApp(domain: Commerce, origin: string) {
   const agent = new Agent(
     domain,
     process.env.MCP_INTERNAL_URL ?? `${origin}/mcp`,
+    process.env.VERCEL === "1" ? "in-process" : "http",
   );
   app.use((req, res, next) => {
     const requestId = randomUUID();
