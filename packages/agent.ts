@@ -120,6 +120,7 @@ export class Agent {
       );
     }
     let calls = 0;
+    let cityClosed: any;
     const call = async (name: ToolName, args: any) => {
       if (name === "search_restaurants") {
         const { limit, open_now, ...constraints } = args;
@@ -162,8 +163,11 @@ export class Agent {
         }
       }
       if (payload.ok) {
-        if (name === "search_restaurants")
+        if (name === "search_restaurants") {
           emit({ type: "options", data: payload.data });
+          if (payload.data.no_results_reason === "CITY_CLOSED")
+            cityClosed = payload.data.availability;
+        }
         if (name === "add_to_cart") {
           state.preview = undefined;
           state.selected = args.dish_id;
@@ -262,6 +266,13 @@ export class Agent {
               tool_call_id: tc.id,
               content: JSON.stringify(r),
             });
+          }
+          if (cityClosed) {
+            say(
+              `All catalogue restaurants in ${cityClosed.city} are currently closed. Listed opening hours: ${cityClosed.opening_hours.join(", ")} (Asia/Kolkata). Please try during those hours.`,
+            );
+            finished = true;
+            break;
           }
         }
         if (!finished)
@@ -415,7 +426,9 @@ export class Agent {
             say(
               r.data.restaurants.length
                 ? "Here are matching options based on your saved restrictions. Budget means total order budget. Choose a dish card to prepare your cart. No listed excluded allergens; cross-contamination is not covered."
-                : "No open options match all these constraints. Would you like to change cuisine, budget or delivery-time preference?",
+                : cityClosed
+                  ? `All catalogue restaurants in ${cityClosed.city} are currently closed. Listed opening hours: ${cityClosed.opening_hours.join(", ")} (Asia/Kolkata). Please try during those hours.`
+                  : "No open options match all these constraints. Would you like to change cuisine, budget or delivery-time preference?",
             );
           } else say(r.error.message);
         }

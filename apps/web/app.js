@@ -103,6 +103,28 @@ function showCart(c) {
 }
 function showOptions(data) {
   $("#options").replaceChildren();
+  if (!data.restaurants.length) {
+    const notice = el("article", undefined, "dish-card");
+    notice.style.gridColumn = "1 / -1";
+    notice.append(
+      el(
+        "h3",
+        data.no_results_reason === "CITY_CLOSED"
+          ? "Restaurants are closed"
+          : "No matching dishes",
+      ),
+    );
+    notice.append(
+      el(
+        "p",
+        data.no_results_reason === "CITY_CLOSED"
+          ? `${data.availability.city} catalogue hours: ${data.availability.opening_hours.join(", ")} (Asia/Kolkata). Please try during opening hours.`
+          : "No open dishes match your current preferences and saved restrictions.",
+      ),
+    );
+    $("#options").append(notice);
+    return;
+  }
   for (const r of data.restaurants.slice(0, 4))
     for (const d of r.dishes.slice(0, 2)) {
       const card = el("article", undefined, "dish-card");
@@ -118,6 +140,10 @@ function showOptions(data) {
         el("strong", money(d.price * 100)),
       );
       const button = el("button", "Add to my feast +", "secondary");
+      if (!r.orderable) {
+        button.disabled = true;
+        button.textContent = "Currently closed";
+      }
       button.onclick = () => send(`Add ${d.id} quantity 1`);
       card.append(button);
       $("#options").append(card);
@@ -276,6 +302,11 @@ async function connect() {
     sessionStorage.setItem("twiggy-token", token);
     showCart(await api("/api/cart", undefined, "GET"));
     const health = await fetch("/health").then((r) => r.json());
+    if (health.clock?.mode === "fixed-demo") {
+      $("#clock-banner").hidden = false;
+      $("#clock-banner").textContent =
+        `Demo clock: ${new Date(health.clock.now).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST. Availability is simulated at this fixed time.`;
+    }
     $("#mode").textContent = health.model_configured
       ? "Genie connected"
       : "Offline discovery mode";

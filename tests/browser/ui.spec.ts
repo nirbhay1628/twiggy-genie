@@ -6,6 +6,7 @@ test("high-value checkout requires the separate explicit approval action", async
   await page.locator("[name=budget]").fill("10000");
   await page.getByRole("button", { name: "Meet your Genie" }).click();
   await expect(page.locator("#setup")).toBeHidden();
+  await expect(page.locator("#clock-banner")).toContainText("Demo clock:");
   await page.locator("#chat-input").fill("Add D0001 quantity 7");
   await page.getByRole("button", { name: "Send message" }).click();
   await expect(page.locator(".preview-card")).toBeVisible();

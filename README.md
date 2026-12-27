@@ -74,7 +74,9 @@ The no-key mode supports discovery, explicit dish IDs, cart quantity edits, prev
 | `SIMULATOR_INTERVAL_MS` | `15000`; one lifecycle stage per tick                                     |
 | `FIXED_NOW`             | Unset normally. ISO clock override for deterministic evaluation/demo only |
 
-Restaurants obey the **actual** server time and source `is_open`. To demonstrate daytime menus at night, explicitly set `FIXED_NOW=2026-12-27T07:00:00Z` and describe the demo as a fixed-clock simulation. Never describe that as live availability.
+Restaurants obey the **actual** server time and source `is_open`. All 20 supplied Bengaluru restaurants list 10:00–23:00; none is open overnight. Search exposes `CITY_CLOSED` with catalogue hours when the city has no open restaurants, and `NO_SAFE_MATCH` when restaurants are open but constraints have no match. Genie uses that distinction instead of suggesting a budget change for a closed city.
+
+To demonstrate daytime menus at night, explicitly set `FIXED_NOW=2026-12-28T07:00:00Z` and redeploy. The interface displays a **Demo clock** banner showing 12:30 IST, and health exposes the clock mode. Availability is then a fixed-clock simulation, not live availability. Source `is_open:false` remains a hard prohibition in both modes. Remove `FIXED_NOW` and redeploy to restore live time.
 
 ## Evaluation tokens
 
@@ -180,7 +182,7 @@ npm audit
 
 Local browser tests use installed Microsoft Edge. CI installs Playwright Chromium. If Edge is unavailable locally, install Chromium (`npx playwright install chromium`) and use `CI=1` in your shell before running browser tests.
 
-**Recorded verification:** 26 Node tests and three Edge browser tests passed. The tests cover seed validation/idempotency, safety mappings, aliases/unknown metadata, opening hours/overnight boundaries, auth freshness/expiry, isolation, stale/expired/replayed previews, high-value approval and recovery, concurrency, lifecycle, request constraints, atomic replacement, actual MCP HTTP, paired serverless MCP, browser checkout/mobile layout, and Gemini/OpenAI streaming/timeout/quota fixtures. Provider/MCP fixtures are isolated tests; they are not live model tests. Separate deployed Gemini evidence is recorded in `reports/gemini-smoke.json`.
+**Recorded verification:** 27 Node tests and three Edge browser tests passed. The tests cover seed validation/idempotency, safety mappings, aliases/unknown metadata, opening hours/overnight boundaries, closure versus budget filtering, auth freshness/expiry, isolation, stale/expired/replayed previews, high-value approval and recovery, concurrency, lifecycle, request constraints, atomic replacement, actual MCP HTTP, paired serverless MCP, browser checkout/mobile layout, and Gemini/OpenAI streaming/timeout/quota fixtures. Provider/MCP fixtures are isolated tests; they are not live model tests. Separate deployed Gemini evidence is recorded in `reports/gemini-smoke.json`.
 
 The machine-readable [evaluation report](reports/evaluation.json) attempts **all 40 supplied intents** with fresh users through the real agent and actual MCP transport. The harness simulates a user selecting a displayed dish and replying `confirm` in a later turn. It checks database/cart/order state, not assistant claims. Fixed evaluation time is 12:30 Asia/Kolkata. It does not hardcode intent answers or recommendations.
 

@@ -268,14 +268,19 @@ export class Commerce {
       "Search must use your delivery city. Update your profile to change it.",
     );
     const results: Row[] = [];
-    for (const row of this.all("SELECT data FROM restaurants ORDER BY id")) {
-      const r: Restaurant = JSON.parse(row.data);
+    const now = this.clock();
+    const catalogue = this.all("SELECT data FROM restaurants ORDER BY id").map(
+      (row) => JSON.parse(row.data) as Restaurant,
+    );
+    const cityRestaurants = catalogue.filter((r) => r.city === p.city);
+    const openCount = cityRestaurants.filter((r) => open(r, now)).length;
+    for (const r of catalogue) {
       if (
         r.city !== p.city ||
         (f.cuisine &&
           !r.cuisine.toLowerCase().includes(f.cuisine.toLowerCase())) ||
         (f.min_rating && r.rating < f.min_rating) ||
-        (f.open_now && !open(r, this.clock()))
+        (f.open_now && !open(r, now))
       )
         continue;
       const dishes = this.all(
@@ -304,7 +309,7 @@ export class Commerce {
         }));
       if (dishes.length) {
         const { description, ...display } = r;
-        results.push({ ...display, orderable: open(r, this.clock()), dishes });
+        results.push({ ...display, orderable: open(r, now), dishes });
       }
     }
     return {
@@ -312,6 +317,21 @@ export class Commerce {
       total_matches: results.length,
       budget_interpretation: "total order budget",
       estimated: true,
+      no_results_reason: results.length
+        ? null
+        : openCount === 0
+          ? "CITY_CLOSED"
+          : "NO_SAFE_MATCH",
+      availability: {
+        city: p.city,
+        total_restaurants: cityRestaurants.length,
+        open_restaurants: openCount,
+        opening_hours: [
+          ...new Set(cityRestaurants.map((r) => r.open_hours)),
+        ].sort(),
+        checked_at: now.toISOString(),
+        time_zone: "Asia/Kolkata",
+      },
     };
   }
   validate(uid: string, d: Dish) {

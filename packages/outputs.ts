@@ -85,6 +85,15 @@ const data = {
     total_matches: z.number(),
     budget_interpretation: z.string(),
     estimated: z.boolean(),
+    no_results_reason: z.enum(["CITY_CLOSED", "NO_SAFE_MATCH"]).nullable(),
+    availability: z.object({
+      city: z.string(),
+      total_restaurants: z.number().int(),
+      open_restaurants: z.number().int(),
+      opening_hours: z.array(z.string()),
+      checked_at: z.string(),
+      time_zone: z.literal("Asia/Kolkata"),
+    }),
   }),
   get_menu: z.object({
     restaurant,

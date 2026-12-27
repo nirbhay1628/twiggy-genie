@@ -54,6 +54,11 @@ export function createApp(domain: Commerce, origin: string) {
       dataset: domain.one("SELECT count(*) AS restaurants FROM restaurants"),
       model_configured: !!process.env.MODEL_API_KEY,
       revision: process.env.VERCEL_GIT_COMMIT_SHA ?? "local",
+      clock: {
+        mode: process.env.FIXED_NOW ? "fixed-demo" : "live",
+        now: domain.clock().toISOString(),
+        time_zone: "Asia/Kolkata",
+      },
     });
   });
   const limiter = rateLimit({
