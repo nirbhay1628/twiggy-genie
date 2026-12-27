@@ -15,6 +15,68 @@ async function fixtureServer(handler: Parameters<typeof createServer>[1]) {
     },
   };
 }
+test("Gemini tool chunks without indexes preserve identifiers and opaque provider state", async () => {
+  const previous = process.env.MODEL_BASE_URL;
+  const signature = { google: { thought_signature: "opaque-test-fixture" } };
+  const fixture = await fixtureServer((_req, res) => {
+    res.setHeader("Content-Type", "text/event-stream");
+    for (const delta of [
+      {
+        tool_calls: [
+          {
+            id: "gemini_call",
+            function: { name: "view_cart", arguments: "{" },
+            extra_content: signature,
+          },
+        ],
+      },
+      {
+        tool_calls: [
+          {
+            id: "gemini_call",
+            function: { name: "view_cart", arguments: "}" },
+          },
+        ],
+      },
+    ])
+      res.write(`data: ${JSON.stringify({ choices: [{ delta }] })}\n\n`);
+    res.end("data: [DONE]\n\n");
+  });
+  process.env.MODEL_BASE_URL = fixture.url;
+  try {
+    const events: any[] = [];
+    const result = await modelTurn([], [], (e) => events.push(e));
+    assert.equal(result.tool_calls?.[0].id, "gemini_call");
+    assert.equal(result.tool_calls?.[0].function.name, "view_cart");
+    assert.equal(result.tool_calls?.[0].function.arguments, "{}");
+    assert.deepEqual(result.tool_calls?.[0].extra_content, signature);
+    assert.ok(!JSON.stringify(events).includes("opaque-test-fixture"));
+  } finally {
+    if (previous === undefined) delete process.env.MODEL_BASE_URL;
+    else process.env.MODEL_BASE_URL = previous;
+    await fixture.close();
+  }
+});
+test("unidentified parallel tool calls are rejected rather than merged", async () => {
+  const previous = process.env.MODEL_BASE_URL;
+  const fixture = await fixtureServer((_req, res) => {
+    res.setHeader("Content-Type", "text/event-stream");
+    res.end(
+      `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ function: { name: "view_cart", arguments: "{}" } }, { function: { name: "preview_order", arguments: "{}" } }] } }] })}\n\ndata: [DONE]\n\n`,
+    );
+  });
+  process.env.MODEL_BASE_URL = fixture.url;
+  try {
+    await assert.rejects(
+      modelTurn([], [], () => {}),
+      (e: any) => e.code === "MODEL_PROTOCOL_ERROR",
+    );
+  } finally {
+    if (previous === undefined) delete process.env.MODEL_BASE_URL;
+    else process.env.MODEL_BASE_URL = previous;
+    await fixture.close();
+  }
+});
 test("provider quota and rate-limit errors are actionable without exposing provider messages", async () => {
   const previous = process.env.MODEL_BASE_URL;
   let category = "insufficient_quota";

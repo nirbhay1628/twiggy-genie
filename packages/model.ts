@@ -1,5 +1,6 @@
 import { DomainError, requireThat } from "./contracts.ts";
 import type { Activity } from "./agent.ts";
+import { randomUUID } from "node:crypto";
 /** Read only public model text/tool deltas. Stop at [DONE], even if the provider keeps its connection open. */
 export async function modelTurn(
   messages: unknown[],
@@ -67,6 +68,7 @@ export async function modelTurn(
     let buffer = "",
       content = "";
     const calls: any[] = [];
+    let providerState: unknown;
     const decoder = new TextDecoder();
     reader = response.body.getReader();
     stream: while (true) {
@@ -100,27 +102,56 @@ export async function modelTurn(
           if (json.usage) emit({ type: "usage", data: json.usage });
           const delta = json.choices?.[0]?.delta;
           if (!delta) continue;
+          if (delta.extra_content) providerState = delta.extra_content;
           if (delta.content) {
             content += delta.content;
             emit({ type: "text", text: delta.content });
           }
           for (const tc of delta.tool_calls ?? []) {
+            let index = tc.index;
+            if (index === undefined || index === null) {
+              if (tc.id) {
+                const existing = calls.findIndex((c) => c?.id === tc.id);
+                index = existing >= 0 ? existing : calls.length;
+              } else {
+                requireThat(
+                  delta.tool_calls.length === 1 &&
+                    calls.filter(Boolean).length <= 1,
+                  "MODEL_PROTOCOL_ERROR",
+                  "Provider omitted identifiers for ambiguous parallel tool calls.",
+                  502,
+                );
+                index = calls.length ? calls.findIndex(Boolean) : 0;
+              }
+            }
             requireThat(
-              Number.isInteger(tc.index) && tc.index >= 0 && tc.index < 32,
+              Number.isInteger(index) && index >= 0 && index < 32,
               "MODEL_PROTOCOL_ERROR",
               "Invalid tool-call stream.",
               502,
             );
-            const current = (calls[tc.index] ??= {
+            const current = (calls[index] ??= {
               id: "",
               type: "function",
               function: { name: "", arguments: "" },
             });
-            if (tc.id) current.id += tc.id;
-            if (tc.function?.name) current.function.name += tc.function.name;
+            if (tc.id) {
+              requireThat(
+                typeof tc.id === "string" &&
+                  (!current.id || current.id === tc.id),
+                "MODEL_PROTOCOL_ERROR",
+                "Provider changed a tool-call identifier mid-stream.",
+                502,
+              );
+              current.id = tc.id;
+            }
+            if (tc.function?.name && tc.function.name !== current.function.name)
+              current.function.name += tc.function.name;
             if (tc.function?.arguments)
               current.function.arguments += tc.function.arguments;
-            calls[tc.index] = current;
+            // Preserve opaque provider state for subsequent tool-result rounds; never emit it to the UI.
+            if (tc.extra_content) current.extra_content = tc.extra_content;
+            calls[index] = current;
           }
         }
       }
@@ -134,7 +165,14 @@ export async function modelTurn(
     return {
       role: "assistant",
       content: content || null,
-      ...(calls.length ? { tool_calls: calls.filter(Boolean) } : {}),
+      ...(calls.length
+        ? {
+            tool_calls: calls
+              .filter(Boolean)
+              .map((c) => ({ ...c, id: c.id || `call_${randomUUID()}` })),
+          }
+        : {}),
+      ...(providerState ? { extra_content: providerState } : {}),
     };
   } catch (e) {
     if (options.signal?.aborted) throw e;
