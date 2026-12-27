@@ -16,6 +16,24 @@ function el(tag, text, cls) {
   if (cls) e.className = cls;
   return e;
 }
+const sessionExpiredMessage =
+  "Your demo session is no longer available. A redeploy or server restart may reset demo sessions. Create a new demo profile or reconnect a valid token to continue.";
+function expireSession() {
+  token = "";
+  sessionStorage.removeItem("twiggy-token");
+  session = crypto.randomUUID();
+  preview = null;
+  orderId = null;
+  $("#setup").hidden = false;
+  $("#setup-error").textContent = sessionExpiredMessage;
+  $("#city-label").textContent = "Your table";
+  $("#mode").textContent = "Reconnect your profile";
+  $("#preview").hidden = true;
+  $("#tracking").hidden = true;
+  $("#options").replaceChildren();
+  $("#suggestions").hidden = false;
+  showCart({ items: [] });
+}
 async function api(path, body, method = "POST") {
   const r = await fetch(path, {
     method,
@@ -26,6 +44,10 @@ async function api(path, body, method = "POST") {
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
   const data = await r.json();
+  if (r.status === 401) {
+    expireSession();
+    throw Error(sessionExpiredMessage);
+  }
   if (!r.ok) throw Error(data.error?.message || `Request failed (${r.status})`);
   return data;
 }
@@ -251,6 +273,10 @@ async function send(text) {
     });
     if (!response.ok) {
       const j = await response.json();
+      if (response.status === 401) {
+        expireSession();
+        throw Error(sessionExpiredMessage);
+      }
       throw Error(j.error?.message || "Chat unavailable.");
     }
     const reader = response.body.getReader(),
@@ -284,7 +310,13 @@ async function send(text) {
             event.mode === "model"
               ? "Genie connected"
               : "Offline discovery mode";
-        if (event.type === "error") throw Error(event.error.message);
+        if (event.type === "error") {
+          if (event.error.code === "UNAUTHORIZED") {
+            expireSession();
+            throw Error(sessionExpiredMessage);
+          }
+          throw Error(event.error.message);
+        }
       }
     }
   } catch (e) {
@@ -297,6 +329,13 @@ async function send(text) {
 async function connect() {
   try {
     const p = await api("/api/profile", undefined, "GET");
+    session = crypto.randomUUID();
+    preview = null;
+    orderId = null;
+    $("#preview").hidden = true;
+    $("#tracking").hidden = true;
+    $("#options").replaceChildren();
+    $("#setup-error").textContent = "";
     $("#city-label").textContent = p.city;
     $("#setup").hidden = true;
     sessionStorage.setItem("twiggy-token", token);

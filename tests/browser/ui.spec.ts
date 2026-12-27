@@ -1,4 +1,56 @@
 import { test, expect } from "@playwright/test";
+test("stale saved token returns to profile setup and a fresh profile reconnects", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() =>
+    sessionStorage.setItem("twiggy-token", "expired-demo-token"),
+  );
+  await page.reload();
+  await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator("#setup-error")).toContainText(
+    "Your demo session is no longer available",
+  );
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("twiggy-token")),
+  ).toBeNull();
+  await page.getByRole("button", { name: "Meet your Genie" }).click();
+  await expect(page.locator("#setup")).toBeHidden();
+  await expect(page.locator("#city-label")).toHaveText("Bengaluru");
+});
+test("chat authentication failure clears the preview and never replays checkout", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Meet your Genie" }).click();
+  await expect(page.locator("#setup")).toBeHidden();
+  await page.locator("#chat-input").fill("Add D0001 quantity 1");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect(page.locator(".preview-card")).toBeVisible();
+  await page.route("**/api/chat", (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: "application/json",
+      body: JSON.stringify({
+        error: {
+          code: "UNAUTHORIZED",
+          message: "A valid bearer token is required.",
+        },
+      }),
+    }),
+  );
+  await page.getByRole("button", { name: "Confirm this order" }).click();
+  await expect(page.locator("#setup")).toBeVisible();
+  await expect(page.locator("#preview")).toBeHidden();
+  await expect(page.locator("#tracking")).toBeHidden();
+  await expect(page.locator("#item-count")).toHaveText("0");
+  expect(
+    await page.evaluate(() => sessionStorage.getItem("twiggy-token")),
+  ).toBeNull();
+  await page.getByRole("button", { name: "Meet your Genie" }).click();
+  await expect(page.locator("#setup")).toBeHidden();
+  await expect(page.locator("#tracking")).toBeHidden();
+});
 test("high-value checkout requires the separate explicit approval action", async ({
   page,
 }) => {
